@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EventFrame Studio — Live Camera & Video Title Overlay</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --bg-main: #050505;
+      --bg-card: #0d0d0d;
+      --border-glass: rgba(255, 255, 255, 0.1);
+    }
+    body {
+      background-color: var(--bg-main);
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .obsidian-card {
+      background: rgba(15, 15, 18, 0.85);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0a0a; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+    
+    /* Fullscreen display mode */
+    #canvasWrapper:fullscreen {
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    #canvasWrapper:fullscreen canvas {
+      max-height: 100vh;
+      max-width: 100vw;
+      width: auto;
+      height: auto;
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-white/10 bg-black/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+          <i class="fa-solid fa-clapperboard"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">EventFrame <span class="text-amber-400">Studio</span></h1>
+          <p class="text-[11px] text-gray-400 hidden sm:block">Live Camera & Media Event Titling Tool</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="recBadge" class="hidden items-center gap-2 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/50 text-red-400 text-xs font-semibold animate-pulse">
+          <span class="w-2 h-2 rounded-full bg-red-500"></span> REC <span id="recTimer">00:00</span>
+        </span>
+        <button id="fullscreenBtn" title="Display Mode (Fullscreen)" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-gray-200 transition flex items-center gap-2">
+          <i class="fa-solid fa-expand"></i>
+          <span class="hidden sm:inline">Display Fullscreen</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left / Top: Live Preview Stage -->
+    <section class="lg:col-span-8 flex flex-col gap-4">
+      
+      <!-- Source Switcher Bar -->
+      <div class="obsidian-card rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5">
+          <button id="modeCameraBtn" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-black transition flex items-center gap-2">
+            <i class="fa-solid fa-video"></i> Live Camera
+          </button>
+          <label for="mediaUploadInput" class="cursor-pointer px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition flex items-center gap-2">
+            <i class="fa-solid fa-upload"></i> Upload Image / Video
+          </label>
+          <input type="file" id="mediaUploadInput" accept="image/*,video/*" class="hidden" />
+        </div>
+
+        <!-- Camera Controls -->
+        <div id="cameraControls" class="flex items-center gap-2">
+          <button id="switchCamBtn" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 transition flex items-center gap-1.5" title="Switch Front/Back Camera">
+            <i class="fa-solid fa-camera-rotate"></i> <span class="hidden sm:inline">Flip Cam</span>
+          </button>
+          <button id="mirrorBtn" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 transition flex items-center gap-1.5" title="Mirror Horizontal">
+            <i class="fa-solid fa-left-right"></i> <span class="hidden sm:inline">Mirror</span>
+          </button>
+          <button id="toggleCamBtn" class="px-3 py-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-xs text-red-300 font-medium transition">
+            Stop Cam
+          </button>
+        </div>
+
+        <!-- Uploaded Video Playback Controls -->
+        <div id="videoPlaybackControls" class="hidden items-center gap-2">
+          <button id="playPauseVidBtn" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white font-medium transition flex items-center gap-1.5">
+            <i class="fa-solid fa-pause"></i> <span>Pause</span>
+          </button>
+          <button id="restartVidBtn" class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300 transition" title="Restart Video">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Output Container -->
+      <div id="canvasWrapper" class="obsidian-card rounded-2xl overflow-hidden relative flex items-center justify-center bg-black aspect-video shadow-2xl">
+        <canvas id="stageCanvas" width="1280" height="720" class="w-full h-full object-contain block"></canvas>
+        
+        <!-- Empty / Permission State Overlay -->
+        <div id="statusOverlay" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-center p-6">
+          <div class="w-12 h-12 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-3">
+            <i class="fa-solid fa-camera text-xl"></i>
+          </div>
+          <p id="statusTitle" class="text-sm font-semibold text-white">Initializing Camera...</p>
+          <p id="statusSub" class="text-xs text-gray-400 max-w-sm mt-1">Allow browser camera permission or upload an image/video file above.</p>
+          <button id="retryCamBtn" class="mt-4 px-4 py-2 rounded-lg bg-amber-500 text-black text-xs font-bold hover:bg-amber-400 transition">
+            Enable Camera
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Export Actions -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="snapPhotoBtn" class="py-3.5 px-5 rounded-xl bg-white text-black hover:bg-gray-200 font-bold text-sm transition flex items-center justify-center gap-2.5 shadow-lg">
+          <i class="fa-solid fa-camera"></i>
+          <span>Capture & Download Photo (PNG)</span>
+        </button>
+
+        <button id="recordVideoBtn" class="py-3.5 px-5 rounded-xl bg-amber-500 text-black hover:bg-amber-400 font-bold text-sm transition flex items-center justify-center gap-2.5 shadow-lg">
+          <i class="fa-solid fa-record-vinyl"></i>
+          <span id="recordBtnText">Record Branded Video</span>
+        </button>
+      </div>
+
+      <!-- Recent Captures Strip -->
+      <div id="exportsSection" class="hidden obsidian-card rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">Ready Downloads</h3>
+          <button id="clearExportsBtn" class="text-xs text-gray-500 hover:text-gray-300">Clear</button>
+        </div>
+        <div id="exportsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+      </div>
+
+    </section>
+
+    <!-- Right / Bottom: Event Title & Overlay Controls -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+      <div class="obsidian-card rounded-2xl p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <h2 class="font-bold text-sm text-white flex items-center gap-2">
+            <i class="fa-solid fa-pen-to-square text-amber-400"></i> Event Title Editor
+          </h2>
+          <label class="inline-flex items-center gap-2 cursor-pointer text-xs text-gray-300">
+            <input type="checkbox" id="showOverlayToggle" checked class="accent-amber-500 w-4 h-4 rounded" />
+            <span>Show Title</span>
+          </label>
+        </div>
+
+        <!-- Event Title -->
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1.5">Event Title (Main Headline)</label>
+          <input type="text" id="eventTitleInput" value="ANNUAL TECH & INNOVATION SUMMIT 2026"
+            placeholder="Enter event title..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+        </div>
+
+        <!-- Subtitle / Date / Venue -->
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1.5">Subtitle / Date / Location</label>
+          <input type="text" id="eventSubInput" value="Live Coverage • Port Harcourt, Rivers State"
+            placeholder="e.g., Day 1 • Keynote Session"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-sm text-white focus:outline-none focus:border-amber-500 transition" />
+        </div>
+
+        <!-- Brand / Watermark Tag -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-medium text-gray-400">Brand / Organizer Badge</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-gray-400">
+              <input type="checkbox" id="showBrandToggle" checked class="accent-amber-500 rounded" />
+              <span>Show</span>
+            </label>
+          </div>
+          <input type="text" id="brandTagInput" value="PrintKay’s Digital Enterprise"
+            placeholder="Your Brand Name"
+            class="w-full px-3.5 py-2 rounded-xl bg-black/60 border border-white/15 text-xs text-gray-200 focus:outline-none focus:border-amber-500 transition" />
+        </div>
+
+        <!-- Layout Template -->
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1.5">Overlay Layout Style</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-layout="lower-third" class="layout-btn py-2 px-2 rounded-lg border border-amber-500 bg-amber-500/15 text-amber-300 text-xs font-semibold transition">
+              Lower Third
+            </button>
+            <button type="button" data-layout="top-banner" class="layout-btn py-2 px-2 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-xs font-semibold hover:bg-white/10 transition">
+              Top Banner
+            </button>
+            <button type="button" data-layout="center-card" class="layout-btn py-2 px-2 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-xs font-semibold hover:bg-white/10 transition">
+              Bottom Bar
+            </button>
+          </div>
+        </div>
+
+        <!-- Colors & Size -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">Accent Color</label>
+            <div class="flex items-center gap-2 bg-black/60 border border-white/15 rounded-xl px-2.5 py-1.5">
+              <input type="color" id="accentColorInput" value="#f59e0b" class="w-6 h-6 rounded cursor-pointer bg-transparent border-0" />
+              <span id="accentHexLabel" class="text-xs text-gray-300 font-mono">#F59E0B</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1.5">Text Size (<span id="fontSizeVal">100</span>%)</label>
+            <input type="range" id="fontSizeSlider" min="70" max="140" value="100" class="w-full accent-amber-500 mt-2 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Quick Live Clock Toggle -->
+        <div class="pt-2 border-t border-white/10 flex items-center justify-between">
+          <span class="text-xs text-gray-400">Show Live Timestamp</span>
+          <input type="checkbox" id="showTimestampToggle" class="accent-amber-500 w-4 h-4 rounded cursor-pointer" />
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- Hidden Media Elements for Canvas Drawing -->
+  <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+  <video id="uploadedVideo" playsinline loop class="hidden"></video>
+
+  <script>
+    // DOM Elements
+    const canvas = document.getElementById('stageCanvas');
+    const ctx = canvas.getContext('2d');
+    const cameraVideo = document.getElementById('cameraVideo');
+    const uploadedVideo = document.getElementById('uploadedVideo');
+    const statusOverlay = document.getElementById('statusOverlay');
+    const statusTitle = document.getElementById('statusTitle');
+    const statusSub = document.getElementById('statusSub');
+
+    // Controls
+    const modeCameraBtn = document.getElementById('modeCameraBtn');
+    const mediaUploadInput = document.getElementById('mediaUploadInput');
+    const cameraControls = document.getElementById('cameraControls');
+    const videoPlaybackControls = document.getElementById('videoPlaybackControls');
+    const switchCamBtn = document.getElementById('switchCamBtn');
+    const mirrorBtn = document.getElementById('mirrorBtn');
+    const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const retryCamBtn = document.getElementById('retryCamBtn');
+    const playPauseVidBtn = document.getElementById('playPauseVidBtn');
+    const restartVidBtn = document.getElementById('restartVidBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const canvasWrapper = document.getElementById('canvasWrapper');
+
+    // Text & Style Inputs
+    const showOverlayToggle = document.getElementById('showOverlayToggle');
+    const eventTitleInput = document.getElementById('eventTitleInput');
+    const eventSubInput = document.getElementById('eventSubInput');
+    const brandTagInput = document.getElementById('brandTagInput');
+    const showBrandToggle = document.getElementById('showBrandToggle');
+    const accentColorInput = document.getElementById('accentColorInput');
+    const accentHexLabel = document.getElementById('accentHexLabel');
+    const fontSizeSlider = document.getElementById('fontSizeSlider');
+    const fontSizeVal = document.getElementById('fontSizeVal');
+    const showTimestampToggle = document.getElementById('showTimestampToggle');
+    const layoutBtns = document.querySelectorAll('.layout-btn');
+
+    // Export Controls
+    const snapPhotoBtn = document.getElementById('snapPhotoBtn');
+    const recordVideoBtn = document.getElementById('recordVideoBtn');
+    const recordBtnText = document.getElementById('recordBtnText');
+    const recBadge = document.getElementById('recBadge');
+    const recTimer = document.getElementById('recTimer');
+    const exportsSection = document.getElementById('exportsSection');
+    const exportsGrid = document.getElementById('exportsGrid');
+    const clearExportsBtn = document.getElementById('clearExportsBtn');
+
+    // Application State
+    let sourceMode = 'camera'; // 'camera' | 'image' | 'video'
+    let currentStream = null;
+    let facingMode = 'user';
+    let mirrorCamera = true;
+    let uploadedImage = null;
+    let selectedLayout = 'lower-third';
+    let animationFrameId = null;
+
+    // Recording State
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+    let recStartTime = 0;
+    let recInterval = null;
+
+    // Initialize Camera
+    async function startCamera() {
+      stopCamera();
+      sourceMode = 'camera';
+      uploadedImage = null;
+      uploadedVideo.pause();
+
+      updateModeUI();
+      statusOverlay.classList.remove('hidden');
+      statusTitle.textContent = 'Starting Camera...';
+      statusSub.textContent = 'Please grant camera access when prompted by your browser.';
+
+      try {
+        const constraints = {
+          video: {
+            facingMode: facingMode,
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: true
+        };
+        currentStream = await navigator.mediaDevices.getUserMedia(constraints);
+        cameraVideo.srcObject = currentStream;
+        await cameraVideo.play();
+
+        // Match canvas aspect ratio to camera feed
+        if (cameraVideo.videoWidth && cameraVideo.videoHeight) {
+          canvas.width = cameraVideo.videoWidth;
+          canvas.height = cameraVideo.videoHeight;
+        }
+
+        statusOverlay.classList.add('hidden');
+        toggleCamBtn.textContent = 'Stop Cam';
+      } catch (err) {
+        console.error('Camera Error:', err);
+        statusTitle.textContent = 'Camera Unavailable';
+        statusSub.textContent = 'Permission denied or no camera detected. You can still upload an image or video file above.';
+      }
+    }
+
+    function stopCamera() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => track.stop());
+        currentStream = null;
+      }
+      cameraVideo.srcObject = null;
+    }
+
+    function updateModeUI() {
+      if (sourceMode === 'camera') {
+        modeCameraBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-black transition flex items-center gap-2';
+        cameraControls.classList.remove('hidden');
+        videoPlaybackControls.classList.add('hidden');
+        videoPlaybackControls.classList.remove('flex');
+      } else {
+        modeCameraBtn.className = 'px-3.5 py-2 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-gray-200 border border-white/10 transition flex items-center gap-2';
+        cameraControls.classList.add('hidden');
+        if (sourceMode === 'video') {
+          videoPlaybackControls.classList.remove('hidden');
+          videoPlaybackControls.classList.add('flex');
+        } else {
+          videoPlaybackControls.classList.add('hidden');
+          videoPlaybackControls.classList.remove('flex');
+        }
+      }
+    }
+
+    // Handle Image or Video File Upload
+    mediaUploadInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      stopCamera();
+      statusOverlay.classList.add('hidden');
+      const fileURL = URL.createObjectURL(file);
+
+      if (file.type.startsWith('image/')) {
+        sourceMode = 'image';
+        uploadedVideo.pause();
+        const img = new Image();
+        img.onload = () => {
+          uploadedImage = img;
+          // Set canvas dimensions proportionally (max 1920px wide for crisp performance)
+          const scale = Math.min(1, 1920 / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          updateModeUI();
+        };
+        img.src = fileURL;
+      } else if (file.type.startsWith('video/')) {
+        sourceMode = 'video';
+        uploadedImage = null;
+        uploadedVideo.src = fileURL;
+        uploadedVideo.onloadedmetadata = () => {
+          canvas.width = uploadedVideo.videoWidth || 1280;
+          canvas.height = uploadedVideo.videoHeight || 720;
+          uploadedVideo.play();
+          playPauseVidBtn.innerHTML = '<i class="fa-solid fa-pause"></i> <span>Pause</span>';
+          updateModeUI();
+        };
+      }
+      e.target.value = '';
+    });
+
+    // Helper: Wrap long text cleanly on canvas
+    function wrapText(context, text, maxWidth) {
+      const words = text.split(' ');
+      const lines = [];
+      let currentLine = words[0] || '';
+
+      for (let i = 1; i < words.length; i++) {
+        const word = words[i];
+        const width = context.measureText(currentLine + ' ' + word).width;
+        if (width < maxWidth) {
+          currentLine += ' ' + word;
+        } else {
+          lines.push(currentLine);
+          currentLine = word;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      return lines;
+    }
+
+    // Main Render Loop
+    function renderFrame() {
+      const W = canvas.width;
+      const H = canvas.height;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, W, H);
+
+      // 1. Draw Active Media Layer
+      if (sourceMode === 'camera' && cameraVideo.readyState >= 2) {
+        ctx.save();
+        if (mirrorCamera && facingMode === 'user') {
+          ctx.translate(W, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(cameraVideo, 0, 0, W, H);
+        ctx.restore();
+      } else if (sourceMode === 'image' && uploadedImage) {
+        ctx.drawImage(uploadedImage, 0, 0, W, H);
+      } else if (sourceMode === 'video' && uploadedVideo.readyState >= 2) {
+        ctx.drawImage(uploadedVideo, 0, 0, W, H);
+      }
+
+      // 2. Draw Brand Badge (Top-Right Corner)
+      const scaleFactor = (W / 1280) * (parseInt(fontSizeSlider.value, 10) / 100);
+      const accent = accentColorInput.value;
+
+      if (showBrandToggle.checked && brandTagInput.value.trim() !== '') {
+        const brandText = brandTagInput.value.trim();
+        const padX = 18 * scaleFactor;
+        const padY = 10 * scaleFactor;
+        const margin = 28 * scaleFactor;
+
+        ctx.font = `700 ${Math.round(18 * scaleFactor)}px Inter, system-ui, sans-serif`;
+        const textWidth = ctx.measureText(brandText).width;
+        const boxW = textWidth + padX * 2;
+        const boxH = 38 * scaleFactor;
+        const boxX = W - boxW - margin;
+        const boxY = margin;
+
+        // Pill background
+        ctx.fillStyle = 'rgba(10, 10, 12, 0.78)';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 8 * scaleFactor);
+        ctx.fill();
+
+        // Accent left strip
+        ctx.fillStyle = accent;
+        ctx.fillRect(boxX, boxY + 6 * scaleFactor, 4 * scaleFactor, boxH - 12 * scaleFactor);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(brandText, boxX + padX, boxY + boxH / 2);
+      }
+
+      // Optional Live Timestamp (Top-Left)
+      if (showTimestampToggle.checked) {
+        const now = new Date();
+        const timeStr = now.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) +
+                        ' • ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const margin = 28 * scaleFactor;
+        ctx.font = `600 ${Math.round(16 * scaleFactor)}px monospace`;
+        const tW = ctx.measureText(timeStr).width + 28 * scaleFactor;
+        const tH = 34 * scaleFactor;
+
+        ctx.fillStyle = 'rgba(10, 10, 12, 0.75)';
+        ctx.beginPath();
+        ctx.roundRect(margin, margin, tW, tH, 6 * scaleFactor);
+        ctx.fill();
+
+        ctx.fillStyle = '#e5e7eb';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(timeStr, margin + 14 * scaleFactor, margin + tH / 2);
+      }
+
+      // 3. Draw Event Title Overlay
+      if (showOverlayToggle.checked) {
+        const title = eventTitleInput.value.trim();
+        const subtitle = eventSubInput.value.trim();
+
+        if (title || subtitle) {
+          const margin = 36 * scaleFactor;
+          const titleFontSize = Math.round(34 * scaleFactor);
+          const subFontSize = Math.round(20 * scaleFactor);
+
+          ctx.font = `800 ${titleFontSize}px Inter, system-ui, sans-serif`;
+          const maxTextW = selectedLayout === 'lower-third' ? W * 0.72 : W - margin * 3;
+          const titleLines = title ? wrapText(ctx, title, maxTextW) : [];
+
+          const lineHeight = titleFontSize * 1.22;
+          const titleBlockH = titleLines.length * lineHeight;
+          const subBlockH = subtitle ? subFontSize * 1.4 : 0;
+          const innerPadY = 20 * scaleFactor;
+          const innerPadX = 26 * scaleFactor;
+          const totalCardH = titleBlockH + subBlockH + innerPadY * 2;
+
+          if (selectedLayout === 'lower-third') {
+            // Sleek Left-Aligned Lower-Third Card
+            let maxLineW = 0;
+            titleLines.forEach(l => {
+              maxLineW = Math.max(maxLineW, ctx.measureText(l).width);
+            });
+            ctx.font = `500 ${subFontSize}px Inter, system-ui, sans-serif`;
+            if (subtitle) maxLineW = Math.max(maxLineW, ctx.measureText(subtitle).width);
+
+            const cardW = Math.min(W - margin * 2, maxLineW + innerPadX * 2 + 12 * scaleFactor);
+            const cardX = margin;
+            const cardY = H - totalCardH - margin;
+
+            // Dark translucent backing
+            ctx.fillStyle = 'rgba(8, 8, 10, 0.86)';
+            ctx.beginPath();
+            ctx.roundRect(cardX, cardY, cardW, totalCardH, 12 * scaleFactor);
+            ctx.fill();
+
+            // Bold Accent Bar on Left
+            ctx.fillStyle = accent;
+            ctx.beginPath();
+            ctx.roundRect(cardX, cardY, 8 * scaleFactor, totalCardH, [12 * scaleFactor, 0, 0, 12 * scaleFactor]);
+            ctx.fill();
+
+            // Draw Title Lines
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 ${titleFontSize}px Inter, system-ui, sans-serif`;
+            ctx.textBaseline = 'top';
+            let textY = cardY + innerPadY;
+            titleLines.forEach(line => {
+              ctx.fillText(line, cardX + innerPadX + 4 * scaleFactor, textY);
+              textY += lineHeight;
+            });
+
+            // Draw Subtitle
+            if (subtitle) {
+              ctx.fillStyle = accent;
+              ctx.font = `600 ${subFontSize}px Inter, system-ui, sans-serif`;
+              ctx.fillText(subtitle, cardX + innerPadX + 4 * scaleFactor, textY + 4 * scaleFactor);
+            }
+
+          } else if (selectedLayout === 'top-banner') {
+            // Full-Width Top Event Header Banner
+            const bannerH = totalCardH + 10 * scaleFactor;
+            const grad = ctx.createLinearGradient(0, 0, 0, bannerH * 1.25);
+            grad.addColorStop(0, 'rgba(5, 5, 8, 0.92)');
+            grad.addColorStop(1, 'rgba(5, 5, 8, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, bannerH * 1.25);
+
+            // Top accent line
+            ctx.fillStyle = accent;
+            ctx.fillRect(0, 0, W, 6 * scaleFactor);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 ${titleFontSize}px Inter, system-ui, sans-serif`;
+            ctx.textBaseline = 'top';
+            let textY = 24 * scaleFactor;
+            titleLines.forEach(line => {
+              ctx.fillText(line, margin, textY);
+              textY += lineHeight;
+            });
+
+            if (subtitle) {
+              ctx.fillStyle = '#d1d5db';
+              ctx.font = `500 ${subFontSize}px Inter, system-ui, sans-serif`;
+              ctx.fillText(subtitle, margin, textY + 4 * scaleFactor);
+            }
+
+          } else if (selectedLayout === 'center-card') {
+            // Full-Width Centered Bottom Broadcast Bar
+            const barH = totalCardH + 16 * scaleFactor;
+            const barY = H - barH;
+
+            ctx.fillStyle = 'rgba(8, 8, 10, 0.9)';
+            ctx.fillRect(0, barY, W, barH);
+
+            // Top accent divider
+            ctx.fillStyle = accent;
+            ctx.fillRect(0, barY, W, 5 * scaleFactor);
+
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 ${titleFontSize}px Inter, system-ui, sans-serif`;
+
+            let textY = barY + innerPadY;
+            titleLines.forEach(line => {
+              ctx.fillText(line, W / 2, textY);
+              textY += lineHeight;
+            });
+
+            if (subtitle) {
+              ctx.fillStyle = accent;
+              ctx.font = `600 ${subFontSize}px Inter, system-ui, sans-serif`;
+              ctx.fillText(subtitle, W / 2, textY + 4 * scaleFactor);
+            }
+            ctx.textAlign = 'left'; // Reset alignment
+          }
+        }
+      }
+
+      animationFrameId = requestAnimationFrame(renderFrame);
+    }
+
+    // Add Export Item to UI & Trigger Download
+    function addExportCard(url, filename, type) {
+      exportsSection.classList.remove('hidden');
+
+      // Auto trigger download
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      // Add thumbnail card for re-download
+      const card = document.createElement('div');
+      card.className = 'bg-black/60 border border-white/10 rounded-lg p-2 flex flex-col gap-2';
+
+      if (type === 'image') {
+        card.innerHTML = `
+          <img src="${url}" class="w-full h-24 object-cover rounded" />
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] text-gray-400 truncate">${filename}</span>
+            <a href="${url}" download="${filename}" class="text-xs text-amber-400 hover:underline font-semibold shrink-0">Save</a>
+          </div>
+        `;
+      } else {
+        card.innerHTML = `
+          <video src="${url}" controls class="w-full h-24 object-cover rounded bg-black"></video>
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] text-gray-400 truncate">${filename}</span>
+            <a href="${url}" download="${filename}" class="text-xs text-amber-400 hover:underline font-semibold shrink-0">Save</a>
+          </div>
+        `;
+      }
+      exportsGrid.prepend(card);
+    }
+
+    // Capture Branded Photo (PNG)
+    snapPhotoBtn.addEventListener('click', () => {
+      const slug = (eventTitleInput.value.trim() || 'event-capture')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      const filename = `${slug}-${Date.now()}.png`;
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
+      addExportCard(dataUrl, filename, 'image');
+    });
+
+    // Record Branded Video (Canvas Stream + Audio)
+    recordVideoBtn.addEventListener('click', () => {
+      if (!isRecording) {
+        startRecording();
+      } else {
+        stopRecording();
+      }
+    });
+
+    function startRecording() {
+      recordedChunks = [];
+      const canvasStream = canvas.captureStream(30); // 30 FPS
+
+      // Attach microphone audio if recording live camera
+      if (sourceMode === 'camera' && currentStream) {
+        const audioTracks = currentStream.getAudioTracks();
+        if (audioTracks.length > 0) {
+          canvasStream.addTrack(audioTracks[0]);
+        }
+      }
+
+      const mimeTypes = [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm',
+        'video/mp4'
+      ];
+      const supportedType = mimeTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+
+      try {
+        mediaRecorder = supportedType
+          ? new MediaRecorder(canvasStream, { mimeType: supportedType })
+          : new MediaRecorder(canvasStream);
+      } catch (err) {
+        alert('Video recording is not supported in this browser.');
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          recordedChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const ext = supportedType.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunks, { type: supportedType || 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const slug = (eventTitleInput.value.trim() || 'event-video')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        addExportCard(url, `${slug}-${Date.now()}.${ext}`, 'video');
+      };
+
+      mediaRecorder.start(250);
+      isRecording = true;
+
+      // Update UI to Recording State
+      recordVideoBtn.classList.remove('bg-amber-500', 'hover:bg-amber-400', 'text-black');
+      recordVideoBtn.classList.add('bg-red-600', 'hover:bg-red-500', 'text-white');
+      recordBtnText.textContent = 'Stop & Save Video';
+      recBadge.classList.remove('hidden');
+      recBadge.classList.add('inline-flex');
+
+      recStartTime = Date.now();
+      recInterval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - recStartTime) / 1000);
+        const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+        const secs = String(elapsed % 60).padStart(2, '0');
+        recTimer.textContent = `${mins}:${secs}`;
+      }, 500);
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && isRecording) {
+        mediaRecorder.stop();
+      }
+      isRecording = false;
+      clearInterval(recInterval);
+      recTimer.textContent = '00:00';
+
+      // Restore Button UI
+      recordVideoBtn.classList.add('bg-amber-500', 'hover:bg-amber-400', 'text-black');
+      recordVideoBtn.classList.remove('bg-red-600', 'hover:bg-red-500', 'text-white');
+      recordBtnText.textContent = 'Record Branded Video';
+      recBadge.classList.add('hidden');
+      recBadge.classList.remove('inline-flex');
+    }
+
+    // Event Listeners for UI Controls
+    modeCameraBtn.addEventListener('click', startCamera);
+    retryCamBtn.addEventListener('click', startCamera);
+
+    switchCamBtn.addEventListener('click', () => {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      startCamera();
+    });
+
+    mirrorBtn.addEventListener('click', () => {
+      mirrorCamera = !mirrorCamera;
+    });
+
+    toggleCamBtn.addEventListener('click', () => {
+      if (currentStream) {
+        stopCamera();
+        toggleCamBtn.textContent = 'Start Cam';
+        statusOverlay.classList.remove('hidden');
+        statusTitle.textContent = 'Camera Paused';
+        statusSub.textContent = 'Click Enable Camera to resume live feed.';
+      } else {
+        startCamera();
+      }
+    });
+
+    playPauseVidBtn.addEventListener('click', () => {
+      if (uploadedVideo.paused) {
+        uploadedVideo.play();
+        playPauseVidBtn.innerHTML = '<i class="fa-solid fa-pause"></i> <span>Pause</span>';
+      } else {
+        uploadedVideo.pause();
+        playPauseVidBtn.innerHTML = '<i class="fa-solid fa-play"></i> <span>Play</span>';
+      }
+    });
+
+    restartVidBtn.addEventListener('click', () => {
+      uploadedVideo.currentTime = 0;
+      uploadedVideo.play();
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        canvasWrapper.requestFullscreen().catch(err => console.warn(err));
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    layoutBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedLayout = btn.dataset.layout;
+        layoutBtns.forEach(b => {
+          b.className = 'layout-btn py-2 px-2 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-xs font-semibold hover:bg-white/10 transition';
+        });
+        btn.className = 'layout-btn py-2 px-2 rounded-lg border border-amber-500 bg-amber-500/15 text-amber-300 text-xs font-semibold transition';
+      });
+    });
+
+    accentColorInput.addEventListener('input', (e) => {
+      accentHexLabel.textContent = e.target.value.toUpperCase();
+    });
+
+    fontSizeSlider.addEventListener('input', (e) => {
+      fontSizeVal.textContent = e.target.value;
+    });
+
+    clearExportsBtn.addEventListener('click', () => {
+      exportsGrid.innerHTML = '';
+      exportsSection.classList.add('hidden');
+    });
+
+    // Boot App
+    renderFrame();
+    startCamera();
+  </script>
+</body>
+</html>
